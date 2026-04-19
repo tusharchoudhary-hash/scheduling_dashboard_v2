@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Scheduling Engine v2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap');
+
+/* ── TOKENS ── */
+:root {
+  --bg:#0d0f12; --s1:#13161b; --s2:#1a1e25; --s3:#21262f;
+  --b1:rgba(255,255,255,0.07); --b2:rgba(255,255,255,0.12);
+  --txt:#e8eaed; --mut:#6b7280; --dim:#374151;
+  --m1:#6366f1; --m1l:rgba(99,102,241,0.15); --m1b:rgba(99,102,241,0.35);
+  --m2:#10b981; --m2l:rgba(16,185,129,0.15); --m2b:rgba(16,185,129,0.35);
+  --m3:#f59e0b; --m3l:rgba(245,158,11,0.15); --m3b:rgba(245,158,11,0.35);
+  --ov:#ef4444; --ovl:rgba(239,68,68,0.1);
+}
+
+/* ── RESET ── */
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--txt);padding:2rem;min-height:100vh;}
+h1{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:4px;}
+.sub{font-size:13px;color:var(--mut);margin-bottom:2rem;}
+
+/* ── PANEL ── */
+.panel{background:var(--s1);border:1px solid var(--b1);border-radius:12px;margin-bottom:10px;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;cursor:pointer;user-select:none;}
+.ph:hover{background:var(--s2);}
+.pt{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;}
+.pi{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.pc{color:var(--mut);font-size:11px;transition:transform .2s;}
+.panel.open .pc{transform:rotate(180deg);}
+.pb{display:none;padding:0 18px 18px;border-top:1px solid var(--b1);}
+.panel.open .pb{display:block;}
+.sp{margin-top:14px;}
+.sep{height:1px;background:var(--b1);margin:14px 0;}
+
+/* ── GRID ── */
+.g{display:grid;gap:12px;}
+.g2{grid-template-columns:repeat(2,1fr);}
+.g3{grid-template-columns:repeat(3,1fr);}
+.g4{grid-template-columns:repeat(4,1fr);}
+.g5{grid-template-columns:repeat(5,1fr);}
+.g6{grid-template-columns:repeat(6,1fr);}
+@media(max-width:900px){.g4,.g5,.g6{grid-template-columns:repeat(2,1fr);}.g3{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.g2,.g3,.g4,.g5,.g6{grid-template-columns:1fr;}}
+
+/* ── INPUTS ── */
+.fld{display:flex;flex-direction:column;gap:5px;}
+.fld label{font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);}
+input[type=number],input[type=text],input[type=time]{
+  background:var(--s2);border:1px solid var(--b2);border-radius:7px;
+  color:var(--txt);font-family:'DM Mono',monospace;font-size:13px;
+  padding:8px 11px;width:100%;transition:border-color .15s;
+}
+input:focus{outline:none;border-color:var(--m1);}
+.dname{background:transparent;border:none;border-bottom:1px solid var(--b2);border-radius:0;
+  font-family:'Syne',sans-serif;font-size:14px;font-weight:600;padding:3px 0;color:var(--txt);width:100%;}
+.dname:focus{outline:none;border-color:var(--m1);}
+
+/* ── BUTTONS ── */
+.btn{border:1px solid var(--b2);border-radius:7px;cursor:pointer;font-family:'Syne',sans-serif;
+  font-size:13px;font-weight:600;padding:9px 18px;transition:all .15s;background:transparent;color:var(--txt);}
+.btn:hover{background:var(--s2);}
+.btn-run{background:var(--m1);border-color:var(--m1);color:#fff;width:100%;padding:13px;font-size:15px;border-radius:9px;}
+.btn-run:hover{opacity:.9;}
+.btn-sm{font-size:11px;padding:5px 12px;}
+.btn-del{border-color:rgba(239,68,68,.3);color:#ef4444;}
+.btn-del:hover{background:rgba(239,68,68,.08);}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;font-family:'DM Mono',monospace;}
+.bm1{background:var(--m1l);color:var(--m1);border:1px solid var(--m1b);}
+.bm2{background:var(--m2l);color:var(--m2);border:1px solid var(--m2b);}
+.bm3{background:var(--m3l);color:var(--m3);border:1px solid var(--m3b);}
+.bgood{background:rgba(16,185,129,.1);color:#10b981;border:1px solid rgba(16,185,129,.3);}
+.bwarn{background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.3);}
+.bbad{background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3);}
+.bov{background:var(--ovl);color:var(--ov);border:1px solid rgba(239,68,68,.3);}
+
+/* ── METRICS ── */
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;}
+.mc{background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:11px;}
+.ml{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:3px;}
+.mv{font-size:21px;font-weight:700;font-family:'DM Mono',monospace;}
+.ms{font-size:11px;color:var(--mut);margin-top:2px;}
+
+/* ── TABLE ── */
+.tw{overflow-x:auto;border-radius:8px;border:1px solid var(--b1);}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead tr{background:var(--s2);}
+th{padding:9px 11px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--b1);white-space:nowrap;}
+th.r{text-align:right;}
+td{padding:9px 11px;border-bottom:1px solid var(--b1);font-family:'DM Mono',monospace;font-size:11px;}
+td.n{font-family:'Syne',sans-serif;font-size:13px;font-weight:500;}
+td.r{text-align:right;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--s2);}
+
+/* ── UTIL BAR ── */
+.ub-wrap{margin:6px 0;}
+.ub-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;}
+.ub{height:8px;background:var(--s3);border-radius:4px;overflow:hidden;display:flex;}
+
+/* ── HOUR GRID ── */
+.hgrid{display:flex;flex-direction:column;gap:3px;margin-top:8px;}
+.hrow{display:flex;align-items:center;gap:5px;}
+.hlbl{width:44px;font-size:10px;color:var(--mut);font-family:'DM Mono',monospace;text-align:right;flex-shrink:0;}
+.hcells{display:flex;gap:2px;flex:1;}
+.hcell{height:22px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-family:'DM Mono',monospace;font-weight:500;flex:1;border:1px solid transparent;min-width:10px;}
+.cm2{background:var(--m2l);color:var(--m2);border-color:var(--m2b);}
+.cm3{background:var(--m3l);color:var(--m3);border-color:var(--m3b);}
+.cm1{background:var(--m1l);color:var(--m1);border-color:var(--m1b);}
+.cempty{background:var(--s3);color:var(--dim);}
+.hstat{font-size:9px;color:var(--mut);font-family:'DM Mono',monospace;margin-left:6px;white-space:nowrap;min-width:100px;}
+
+/* ── GANTT ── */
+.gantt-container{overflow-x:auto;margin-top:8px;}
+.gantt-axis-row{display:flex;align-items:center;gap:0;margin-bottom:2px;padding-left:92px;}
+.gantt-tick{font-size:9px;color:var(--mut);font-family:'DM Mono',monospace;flex:0 0 auto;border-left:1px solid var(--b1);padding-left:3px;}
+.gantt-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.gantt-label{width:80px;font-size:11px;font-weight:600;color:var(--txt);flex-shrink:0;text-align:right;font-family:'Syne',sans-serif;}
+.gantt-track{flex:1;height:26px;background:var(--s3);border-radius:5px;position:relative;}
+.gblock{position:absolute;top:1px;height:24px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-family:'DM Mono',monospace;font-weight:600;overflow:hidden;cursor:pointer;white-space:nowrap;}
+.gblock:hover{filter:brightness(1.15);z-index:5;}
+.gm2{background:var(--m2);color:#052e16;}
+.gm3{background:var(--m3);color:#451a03;}
+.gm1{background:var(--m1);color:#fff;}
+.gbreak{background:var(--s2);border:1px solid var(--b2);}
+
+/* ── TOOLTIP ── */
+.tip{position:fixed;background:var(--s1);border:1px solid var(--b2);border-radius:8px;padding:8px 12px;
+  font-size:11px;font-family:'DM Mono',monospace;pointer-events:none;z-index:9999;display:none;line-height:1.7;min-width:160px;}
+
+/* ── MISC ── */
+.formula{background:var(--s2);border:1px solid var(--b2);border-radius:7px;padding:9px 13px;
+  font-family:'DM Mono',monospace;font-size:11px;color:var(--m2);margin:5px 0;line-height:1.8;}
+.chip{display:inline-block;background:var(--s2);border:1px solid var(--b1);border-radius:5px;
+  padding:4px 9px;font-size:11px;font-family:'DM Mono',monospace;color:var(--mut);margin:2px;}
+.chip span{color:var(--txt);font-weight:500;}
+.warn{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:#f59e0b;margin:6px 0;}
+.err{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:#ef4444;margin:6px 0;}
+.ok{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:#10b981;margin:6px 0;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin:8px 0;}
+.li{display:flex;align-items:center;gap:5px;}
+.ld{width:10px;height:10px;border-radius:2px;}
+.dtabs{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap;}
+.dtab{padding:5px 13px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--b2);background:transparent;color:var(--mut);font-family:'Syne',sans-serif;transition:all .15s;}
+.dtab.active{background:var(--m1);border-color:var(--m1);color:#fff;}
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+
+<h1>Lead Scheduling Engine</h1>
+<p class="sub">Priority: m2 → m3 → m1 &nbsp;·&nbsp; Atomic slot calendar &nbsp;·&nbsp; FIFO overflow &nbsp;·&nbsp; 7-day rolling</p>
+
+<!-- ════ GLOBAL CONFIG ════ -->
+<div class="panel open" id="pg">
+  <div class="ph" onclick="tp('pg')">
+    <div class="pt"><div class="pi" style="background:rgba(99,102,241,.15);color:var(--m1);">⚙</div>Global configuration</div>
+    <div class="pc">▼</div>
+  </div>
+  <div class="pb"><div class="sp">
+    <div class="g g4">
+      <div class="fld"><label>Atomic slot (min)</label><input type="number" id="atomicSlot" value="5" min="1" max="60" onchange="updatePreview()"></div>
+      <div class="fld"><label>Default max leads/hr</label><input type="number" id="globalLPH" value="5" min="1" max="60" onchange="updatePreview()"></div>
+      <div class="fld"><label>Simulation days</label><input type="number" id="simDays" value="7" min="1" max="14"></div>
+      <div class="fld"><label>Daily m1 leads</label><input type="number" id="dailyM1" value="20" min="0" max="9999" onchange="updateTotals()"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="g g3">
+      <div class="fld"><label>m1 duration (min)</label><input type="number" id="m1Dur" value="15" min="1" max="120" onchange="updatePreview()"></div>
+      <div class="fld"><label>m2 duration (min)</label><input type="number" id="m2Dur" value="10" min="1" max="120" onchange="updatePreview()"></div>
+      <div class="fld"><label>m3 duration (min)</label><input type="number" id="m3Dur" value="5" min="1" max="120" onchange="updatePreview()"></div>
+    </div>
+    <div id="slotPreview" class="sp"></div>
+  </div></div>
+</div>
+
+<!-- ════ DOCTOR CONFIG ════ -->
+<div class="panel open" id="pd">
+  <div class="ph" onclick="tp('pd')">
+    <div class="pt"><div class="pi" style="background:rgba(16,185,129,.15);color:var(--m2);">+</div>Doctor configuration</div>
+    <div class="pc">▼</div>
+  </div>
+  <div class="pb"><div class="sp">
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-sm" onclick="copyLPH()">Copy default leads/hr to all</button>
+      <button class="btn btn-sm" onclick="addDoc()">+ Add doctor</button>
+    </div>
+    <div id="docList"></div>
+  </div></div>
+</div>
+
+<!-- ════ STICKY LEADS ════ -->
+<div class="panel open" id="pl">
+  <div class="ph" onclick="tp('pl')">
+    <div class="pt"><div class="pi" style="background:rgba(245,158,11,.15);color:var(--m3);">≡</div>Sticky lead assignments (m2 & m3 per doctor)</div>
+    <div class="pc">▼</div>
+  </div>
+  <div class="pb"><div class="sp">
+    <p style="font-size:12px;color:var(--mut);margin-bottom:12px;">m2 and m3 leads are pre-assigned to specific doctors. m1 is free-flowing.</p>
+    <div id="leadAssign"></div>
+    <div id="totalsRow"></div>
+  </div></div>
+</div>
+
+<!-- ════ RUN ════ -->
+<div style="margin:12px 0;">
+  <div id="capWarning"></div>
+  <button class="btn btn-run" onclick="runSim()">▶ Run scheduling simulation</button>
+</div>
+
+<!-- ════ RESULTS ════ -->
+<div id="results"></div>
+
+<script>
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+let doctors = [];
+
+// ════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════
+function init() {
+  const lph = val('globalLPH');
+  doctors = [
+    { id:1, name:'Doctor A', start:'09:00', workH:8, breakH:1, lph },
+    { id:2, name:'Doctor B', start:'09:00', workH:8, breakH:1, lph },
+    { id:3, name:'Doctor C', start:'10:00', workH:6, breakH:0.5, lph },
+    { id:4, name:'Doctor D', start:'09:00', workH:8, breakH:1, lph },
+    { id:5, name:'Doctor E', start:'10:00', workH:6, breakH:1, lph },
+  ];
+  renderDocs();
+  renderLeadAssign();
+  updatePreview();
+}
+
+// ════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════
+function val(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function ival(id) { return parseInt(document.getElementById(id).value) || 0; }
+function sval(id) { return document.getElementById(id).value; }
+function tp(id) { document.getElementById(id).classList.toggle('open'); }
+
+// Time helpers
+function timeToMin(hhmm) {
+  const [h,m] = hhmm.split(':').map(Number);
+  return h*60 + m;
+}
+function minToTime(m) {
+  const h = Math.floor(m/60)%24;
+  const min = m%60;
+  return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+}
+
+// Core capacity formulas
+function netMin(doc)       { return (doc.workH - doc.breakH) * 60; }
+function totalSlots(doc, as) { return Math.floor(netMin(doc) / as); }
+function slotsForLead(dur, as) { return Math.ceil(dur / as); }
+function slotsPerHour(as)  { return Math.floor(60 / as); }
+function maxPerHourByTime(dur, as) { return Math.floor(slotsPerHour(as) / slotsForLead(dur, as)); }
+function maxPerHour(dur, as, lph) { return Math.min(lph, maxPerHourByTime(dur, as)); }
+function dailyCap(doc, dur, as) {
+  const bySlots = Math.floor(totalSlots(doc, as) / slotsForLead(dur, as));
+  const byHourly = Math.floor((doc.workH - doc.breakH) * maxPerHour(dur, as, doc.lph));
+  return Math.min(bySlots, byHourly);
+}
+
+// ════════════════════════════════════════════
+// PREVIEW — slot math display
+// ════════════════════════════════════════════
+function updatePreview() {
+  const as = val('atomicSlot');
+  const m1d = val('m1Dur'), m2d = val('m2Dur'), m3d = val('m3Dur');
+  const lph = val('globalLPH');
+
+  // Auto-propagate global LPH to all doctors
+  doctors.forEach(d => d.lph = lph);
+
+  const s1 = slotsForLead(m1d,as), s2 = slotsForLead(m2d,as), s3 = slotsForLead(m3d,as);
+  const sph = slotsPerHour(as);
+  const mph1 = maxPerHour(m1d,as,lph), mph2 = maxPerHour(m2d,as,lph), mph3 = maxPerHour(m3d,as,lph);
+
+  document.getElementById('slotPreview').innerHTML = `
+    <div class="formula">
+      Slots per hour = FLOOR(60 ÷ ${as}) = <strong>${sph}</strong> atomic slots/hr<br>
+      m1 (${m1d}min) = CEIL(${m1d}÷${as}) = <strong>${s1} slots</strong> · max/hr = MIN(${lph}, FLOOR(${sph}÷${s1})) = <strong>${mph1}</strong><br>
+      m2 (${m2d}min) = CEIL(${m2d}÷${as}) = <strong>${s2} slots</strong> · max/hr = MIN(${lph}, FLOOR(${sph}÷${s2})) = <strong>${mph2}</strong><br>
+      m3 (${m3d}min) = CEIL(${m3d}÷${as}) = <strong>${s3} slots</strong> · max/hr = MIN(${lph}, FLOOR(${sph}÷${s3})) = <strong>${mph3}</strong>
+    </div>`;
+  renderDocs();
+  updateTotals();
+  renderCapWarning();
+}
+
+
+
+
+// ════════════════════════════════════════════
+// DOCTORS
+// ════════════════════════════════════════════
+function renderDocs() {
+  const as = val('atomicSlot');
+  const m1d = val('m1Dur'), m2d = val('m2Dur'), m3d = val('m3Dur');
+
+  document.getElementById('docList').innerHTML = doctors.map((d, i) => {
+    const ts = totalSlots(d, as);
+    const dc1 = dailyCap(d,m1d,as), dc2 = dailyCap(d,m2d,as), dc3 = dailyCap(d,m3d,as);
+    return `
+    <div style="background:var(--s2);border:1px solid var(--b1);border-radius:9px;padding:13px;margin-bottom:9px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;">
+        <input class="dname" value="${d.name}" onchange="doctors[${i}].name=this.value;renderLeadAssign()">
+        ${doctors.length>1?`<button class="btn btn-sm btn-del" onclick="removeDoc(${i})">Remove</button>`:''}
+      </div>
+      <div class="g g5">
+        <div class="fld"><label>Start time</label><input type="time" value="${d.start}" onchange="doctors[${i}].start=this.value"></div>
+        <div class="fld"><label>Work hours</label><input type="number" value="${d.workH}" min="1" max="24" step=".5" onchange="doctors[${i}].workH=parseFloat(this.value);onDocChange()"></div>
+        <div class="fld"><label>Break hours</label><input type="number" value="${d.breakH}" min="0" max="12" step=".5" onchange="doctors[${i}].breakH=parseFloat(this.value);onDocChange()"></div>
+        <div class="fld"><label>Max leads/hr</label><input type="number" value="${d.lph}" min="1" max="60" onchange="doctors[${i}].lph=parseInt(this.value);onDocChange()"></div>
+        <div style="background:var(--s3);border-radius:6px;padding:8px;font-size:10px;font-family:'DM Mono',monospace;line-height:1.7;color:var(--mut);">
+          <div>slots: <span style="color:var(--txt)">${ts}</span></div>
+          <div>cap m2: <span style="color:var(--m2)">${dc2}</span></div>
+          <div>cap m3: <span style="color:var(--m3)">${dc3}</span></div>
+          <div>cap m1: <span style="color:var(--m1)">${dc1}</span></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function addDoc() {
+  if (doctors.length >= 10) return;
+  const lph = ival('globalLPH');
+  doctors.push({ id: Date.now(), name:`Doctor ${String.fromCharCode(65+doctors.length)}`, start:'09:00', workH:8, breakH:1, lph });
+  renderDocs(); renderLeadAssign();
+}
+
+function removeDoc(i) {
+  doctors.splice(i,1);
+  renderDocs(); renderLeadAssign();
+}
+
+function copyLPH() {
+  const lph = ival('globalLPH');
+  doctors.forEach(d => d.lph = lph);
+  renderDocs();
+  updateTotals();
+  renderCapWarning();
+}
+
+function onDocChange() {
+  // Re-render docs and capacity — does NOT propagate global LPH
+  // (called when per-doctor fields change)
+  renderDocs();
+  updateTotals();
+  renderCapWarning();
+}
+
+// ════════════════════════════════════════════
+// LEAD ASSIGNMENT
+// ════════════════════════════════════════════
+function renderLeadAssign() {
+  const c = document.getElementById('leadAssign');
+  c.innerHTML = `
+    <div class="g" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:6px;padding:0 3px;">
+      <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);">Doctor</span>
+      <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--m2);">m2 leads/day</span>
+      <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--m3);">m3 leads/day</span>
+    </div>
+    ${doctors.map(d => `
+      <div class="g" style="grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:7px;align-items:center;">
+        <span style="font-size:13px;font-weight:500;">${d.name}</span>
+        <input type="number" id="m2_${d.id}" value="8" min="0" max="9999" onchange="updateTotals()">
+        <input type="number" id="m3_${d.id}" value="8" min="0" max="9999" onchange="updateTotals()">
+      </div>`).join('')}`;
+  updateTotals();
+}
+
+function updateTotals() {
+  let tm2=0, tm3=0;
+  doctors.forEach(d => {
+    tm2 += parseInt(document.getElementById(`m2_${d.id}`)?.value||0);
+    tm3 += parseInt(document.getElementById(`m3_${d.id}`)?.value||0);
+  });
+  const tm1 = ival('dailyM1');
+  document.getElementById('totalsRow').innerHTML = `
+    <div class="g g4" style="margin-top:12px;">
+      <div class="mc"><div class="ml">Daily m2 total</div><div class="mv" style="color:var(--m2)">${tm2}</div><div class="ms">sticky</div></div>
+      <div class="mc"><div class="ml">Daily m3 total</div><div class="mv" style="color:var(--m3)">${tm3}</div><div class="ms">sticky</div></div>
+      <div class="mc"><div class="ml">Daily m1 total</div><div class="mv" style="color:var(--m1)">${tm1}</div><div class="ms">free-flowing</div></div>
+      <div class="mc"><div class="ml">Grand daily total</div><div class="mv">${tm1+tm2+tm3}</div><div class="ms">entering queue</div></div>
+    </div>`;
+  renderCapWarning();
+}
+
+// ════════════════════════════════════════════
+// CAPACITY WARNING
+// ════════════════════════════════════════════
+function renderCapWarning() {
+  const as = val('atomicSlot');
+  const m1d=val('m1Dur'), m2d=val('m2Dur'), m3d=val('m3Dur');
+  const tm1=ival('dailyM1');
+  let tm2=0, tm3=0;
+  doctors.forEach(d => {
+    tm2 += parseInt(document.getElementById(`m2_${d.id}`)?.value||0);
+    tm3 += parseInt(document.getElementById(`m3_${d.id}`)?.value||0);
+  });
+
+  const totalM2Cap = doctors.reduce((s,d)=>s+dailyCap(d,m2d,as),0);
+  const totalM3Cap = doctors.reduce((s,d)=>s+dailyCap(d,m3d,as),0);
+  const totalM1Cap = doctors.reduce((s,d)=>s+dailyCap(d,m1d,as),0);
+
+  const msgs = [];
+  if (tm2 > totalM2Cap) msgs.push(`⚠ m2: ${tm2} leads/day > total capacity ${totalM2Cap} → ${tm2-totalM2Cap} will overflow daily`);
+  if (tm3 > totalM3Cap) msgs.push(`⚠ m3: ${tm3} leads/day > total capacity ${totalM3Cap} → ${tm3-totalM3Cap} will overflow daily`);
+  if (tm1 > totalM1Cap) msgs.push(`⚠ m1: ${tm1} leads/day > remaining capacity ~${totalM1Cap} → expect overflow`);
+
+  const w = document.getElementById('capWarning');
+  if (msgs.length) w.innerHTML = `<div class="warn">${msgs.join('<br>')}</div>`;
+  else if (tm1+tm2+tm3 > 0) w.innerHTML = `<div class="ok">✓ Config looks sustainable — total daily intake fits within capacity</div>`;
+  else w.innerHTML = '';
+}
+
+// ════════════════════════════════════════════
+// CORE SCHEDULING ALGORITHM
+// ════════════════════════════════════════════
+function scheduleDay(states, fifoM2, fifoM3, fifoM1, as, m1d, m2d, m3d) {
+  const s1=slotsForLead(m1d,as), s2=slotsForLead(m2d,as), s3=slotsForLead(m3d,as);
+  const sph = slotsPerHour(as);
+
+  // Reset each doctor's slot grid for this day
+  states.forEach(st => {
+    const ts = totalSlots(st.doc, as);
+    st.slots = new Array(ts).fill(null);
+    st.slotsUsed = { m1:0, m2:0, m3:0 };
+    st.allocated = { m1:0, m2:0, m3:0 };
+    // Track leads placed per hour to enforce leadsPerHour cap
+    const numH = Math.ceil(ts / sph);
+    st.hourLeads = new Array(numH).fill(0);
+  });
+
+  const numHours = Math.max(...states.map(st => st.hourLeads.length));
+
+  // Try to place a lead in a specific hour at the first free position
+  // Enforces both: atomic slot availability AND hourly lead cap
+  function placeInHour(st, type, slotCount, hour) {
+    if (hour >= st.hourLeads.length) return false;
+    if (st.hourLeads[hour] >= st.doc.lph) return false; // hourly cap hit
+    const hStart = hour * sph;
+    const hEnd = Math.min(hStart + sph, st.slots.length);
+    for (let pos = hStart; pos <= hEnd - slotCount; pos++) {
+      let free = true;
+      for (let j = 0; j < slotCount; j++) {
+        if (st.slots[pos+j] !== null) { free=false; break; }
+      }
+      if (free) {
+        for (let j = 0; j < slotCount; j++) st.slots[pos+j] = type;
+        st.allocated[type]++;
+        st.slotsUsed[type] += slotCount;
+        st.hourLeads[hour]++;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ── PHASE 1: m2 — vertical (one per hour, top to bottom, then next pass) ──
+  states.forEach(st => {
+    const queue = fifoM2[st.doc.id] || [];
+    let placed = 0;
+    let anyPlaced = true;
+    while (placed < queue.length && anyPlaced) {
+      anyPlaced = false;
+      for (let h = 0; h < numHours && placed < queue.length; h++) {
+        if (placeInHour(st, 'm2', s2, h)) { placed++; anyPlaced = true; }
+      }
+    }
+    fifoM2[st.doc.id] = queue.slice(placed);
+  });
+
+  // ── PHASE 2: m3 — vertical (one per hour, top to bottom, then next pass) ──
+  states.forEach(st => {
+    const queue = fifoM3[st.doc.id] || [];
+    let placed = 0;
+    let anyPlaced = true;
+    while (placed < queue.length && anyPlaced) {
+      anyPlaced = false;
+      for (let h = 0; h < numHours && placed < queue.length; h++) {
+        if (placeInHour(st, 'm3', s3, h)) { placed++; anyPlaced = true; }
+      }
+    }
+    fifoM3[st.doc.id] = queue.slice(placed);
+  });
+
+  // ── PHASE 3: m1 — H1 across all doctors, H2 across all doctors... ──
+  if (fifoM1.length > 0) {
+    for (let h = 0; h < numHours && fifoM1.length > 0; h++) {
+      let passHadPlacement = true;
+      while (passHadPlacement && fifoM1.length > 0) {
+        passHadPlacement = false;
+        for (const st of states) {
+          if (fifoM1.length === 0) break;
+          if (placeInHour(st, 'm1', s1, h)) {
+            fifoM1.shift();
+            passHadPlacement = true;
+          }
+        }
+      }
+    }
+  }
+
+  // ── COMPILE RESULTS ──
+  return states.map(st => {
+    const as_ = as;
+    const ts   = st.slots.length;
+    const used = st.slotsUsed.m1 + st.slotsUsed.m2 + st.slotsUsed.m3;
+    const totalH = Math.floor((st.doc.workH - st.doc.breakH) * st.doc.lph);
+    const usedH  = st.allocated.m1 + st.allocated.m2 + st.allocated.m3;
+    const totalMins = netMin(st.doc);
+    const usedMins  = st.allocated.m2*m2d + st.allocated.m3*m3d + st.allocated.m1*m1d;
+    const timeUtil  = ts > 0 ? Math.round(used/ts*100) : 0;
+    const hourUtil  = totalH > 0 ? Math.round(usedH/totalH*100) : 0;
+
+    // Build hour-by-hour summary from actual slot data
+    // Count LEADS not atomic slots — divide consecutive slot runs by slotsPerLead
+    const sph = slotsPerHour(as_);
+    const numH = Math.ceil(ts / sph);
+    const hourlyBreakdown = [];
+    for (let h = 0; h < numH; h++) {
+      const hb = { m2:0, m3:0, m1:0, emptySlots:0, totalSlots:0 };
+      const start = h*sph, end = Math.min(start+sph, ts);
+      hb.totalSlots = end - start;
+      // Count leads by walking runs of consecutive same-type slots
+      let i = start;
+      while (i < end) {
+        const v = st.slots[i];
+        if (!v) { hb.emptySlots++; i++; continue; }
+        // find length of this run
+        let run = 1;
+        while (i+run < end && st.slots[i+run] === v) run++;
+        // each slotsForLead(dur) slots = 1 lead
+        const sfl = v==='m1'?s1 : v==='m2'?s2 : s3;
+        hb[v] += Math.round(run / sfl); // should be exact integer
+        i += run;
+      }
+      const startTime = timeToMin(st.doc.start) + h*60;
+      hb.timeLabel = minToTime(startTime);
+      hourlyBreakdown.push(hb);
+    }
+
+    // Build calendar blocks for Gantt
+    const calBlocks = buildCalendar(st.slots, st.doc, as_);
+
+    return {
+      docName: st.doc.name,
+      docId: st.doc.id,
+      startTime: st.doc.start,
+      totalSlots: ts,
+      usedSlots: used,
+      totalHourly: totalH,
+      usedHourly: usedH,
+      allocated: { ...st.allocated },
+      slotsUsed: { ...st.slotsUsed },
+      timeUtil, hourUtil,
+      avgUtil: Math.round((timeUtil+hourUtil)/2),
+      hourlyBreakdown,
+      calBlocks,
+      sph,
+      lph: st.doc.lph
+    };
+  });
+}
+
+// Build calendar blocks: array of {type, startMin, endMin, id}
+function buildCalendar(slots, doc, as) {
+  const blocks = [];
+  const dayStartMin = timeToMin(doc.start);
+  let leadNum = { m1:0, m2:0, m3:0 };
+  let i = 0;
+  while (i < slots.length) {
+    const type = slots[i];
+    if (!type) { i++; continue; }
+    let run = 1;
+    while (i+run < slots.length && slots[i+run] === type) run++;
+    // check if this run is a single lead (consecutive same type = one lead)
+    const startMin = dayStartMin + i*as;
+    const endMin   = dayStartMin + (i+run)*as;
+    leadNum[type]++;
+    blocks.push({ type, startMin, endMin, id:`${type.toUpperCase()}${String(leadNum[type]).padStart(3,'0')}`, slots:run });
+    i += run;
+  }
+  return blocks;
+}
+
+// ════════════════════════════════════════════
+// MAIN RUN
+// ════════════════════════════════════════════
+function runSim() {
+  const as    = val('atomicSlot');
+  const simD  = ival('simDays');
+  const m1d   = val('m1Dur'), m2d=val('m2Dur'), m3d=val('m3Dur');
+  const dailyM1 = ival('dailyM1');
+
+  // Collect sticky assignments
+  const docM2={}, docM3={};
+  doctors.forEach(d => {
+    docM2[d.id] = parseInt(document.getElementById(`m2_${d.id}`)?.value||0);
+    docM3[d.id] = parseInt(document.getElementById(`m3_${d.id}`)?.value||0);
+  });
+  const dailyM2 = Object.values(docM2).reduce((a,b)=>a+b,0);
+  const dailyM3 = Object.values(docM3).reduce((a,b)=>a+b,0);
+
+  // FIFO queues
+  const fifoM2={}, fifoM3={};
+  doctors.forEach(d => { fifoM2[d.id]=[]; fifoM3[d.id]=[]; });
+  let fifoM1=[];
+
+  // Doctor states (persistent across days)
+  const states = doctors.map(d => ({ doc:d, slots:[], slotsUsed:{m1:0,m2:0,m3:0}, allocated:{m1:0,m2:0,m3:0} }));
+
+  const allDays = [];
+  let leadId = 0;
+
+  for (let day = 1; day <= simD; day++) {
+    // Morning: add fresh batch to queues
+    for (let i=0;i<dailyM1;i++) fifoM1.push({id:++leadId,day});
+    doctors.forEach(d => {
+      for (let i=0;i<(docM2[d.id]||0);i++) fifoM2[d.id].push({id:++leadId,day});
+      for (let i=0;i<(docM3[d.id]||0);i++) fifoM3[d.id].push({id:++leadId,day});
+    });
+
+    const qBefore = {
+      m1: fifoM1.length,
+      m2: Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3: Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+
+    const dayDocs = scheduleDay(states, fifoM2, fifoM3, fifoM1, as, m1d, m2d, m3d);
+
+    const qAfter = {
+      m1: fifoM1.length,
+      m2: Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3: Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+
+    allDays.push({ day, docs: dayDocs, qBefore, qAfter, added:{m1:dailyM1,m2:dailyM2,m3:dailyM3} });
+  }
+
+  renderResults(allDays, { as, m1d, m2d, m3d, dailyM1, dailyM2, dailyM3 });
+}
+
+// ════════════════════════════════════════════
+// RENDER RESULTS
+// ════════════════════════════════════════════
+let activeDay = 0;
+let lastDays = null, lastMeta = null;
+
+function renderResults(allDays, meta) {
+  lastDays = allDays; lastMeta = meta;
+  activeDay = 0;
+  buildResults();
+}
+
+function buildResults() {
+  const allDays = lastDays, meta = lastMeta;
+  const el = document.getElementById('results');
+
+  // ── AGGREGATE ──
+  let totAlloc={m1:0,m2:0,m3:0}, totIn={m1:0,m2:0,m3:0};
+  let sumTU=0, sumHU=0, cnt=0;
+  allDays.forEach(d => {
+    totIn.m1+=d.added.m1; totIn.m2+=d.added.m2; totIn.m3+=d.added.m3;
+    d.docs.forEach(doc => {
+      totAlloc.m1+=doc.allocated.m1; totAlloc.m2+=doc.allocated.m2; totAlloc.m3+=doc.allocated.m3;
+      sumTU+=doc.timeUtil; sumHU+=doc.hourUtil; cnt++;
+    });
+  });
+  const lastQ = allDays[allDays.length-1].qAfter;
+  const grand = totAlloc.m1+totAlloc.m2+totAlloc.m3;
+  const grandIn = totIn.m1+totIn.m2+totIn.m3;
+  const avgTU = Math.round(sumTU/cnt), avgHU = Math.round(sumHU/cnt);
+
+  let html = '';
+
+  // ── PANEL: Summary ──
+  html += panel('rs','📊','rgba(99,102,241,.15)','var(--m1)','Overall summary', true, `
+    <div class="mrow">
+      <div class="mc"><div class="ml">Total leads in</div><div class="mv">${grandIn}</div><div class="ms">${allDays.length} days</div></div>
+      <div class="mc"><div class="ml">Total allocated</div><div class="mv" style="color:var(--m2)">${grand}</div><div class="ms">${Math.round(grand/grandIn*100)}% of all leads</div></div>
+      <div class="mc"><div class="ml">Overflow remaining</div><div class="mv" style="color:var(--ov)">${lastQ.m1+lastQ.m2+lastQ.m3}</div><div class="ms">in FIFO queue</div></div>
+      <div class="mc"><div class="ml">Avg time util</div><div class="mv" style="color:${avgTU>=80?'var(--m2)':avgTU>=60?'var(--m3)':'var(--ov)'}">${avgTU}%</div><div class="ms">atomic slots</div></div>
+      <div class="mc"><div class="ml">Avg hourly util</div><div class="mv" style="color:${avgHU>=80?'var(--m2)':avgHU>=60?'var(--m3)':'var(--ov)'}">${avgHU}%</div><div class="ms">leads/hr cap</div></div>
+    </div>
+    <div class="sep"></div>
+    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Lead funnel</div>
+    ${funnelRow('m2', totIn.m2, totAlloc.m2, lastQ.m2, 'var(--m2)')}
+    ${funnelRow('m3', totIn.m3, totAlloc.m3, lastQ.m3, 'var(--m3)')}
+    ${funnelRow('m1', totIn.m1, totAlloc.m1, lastQ.m1, 'var(--m1)')}
+  `);
+
+  // ── PANEL: Formulas ──
+  html += panel('rf','∑','rgba(16,185,129,.15)','var(--m2)','Algorithm variables & formulas', false, `
+    <div class="sp">
+    <div class="formula">
+      Atomic slot = ${meta.as} min &nbsp;→&nbsp; slots/hour = FLOOR(60÷${meta.as}) = ${slotsPerHour(meta.as)}<br>
+      m1(${meta.m1d}min) = ${slotsForLead(meta.m1d,meta.as)} slots · m2(${meta.m2d}min) = ${slotsForLead(meta.m2d,meta.as)} slots · m3(${meta.m3d}min) = ${slotsForLead(meta.m3d,meta.as)} slots<br>
+      Total daily slots/doctor = FLOOR(netMin ÷ ${meta.as})<br>
+      Max leads/hr(X) = MIN(leadsPerHour, FLOOR(slotsPerHour ÷ slotsForLead(X)))<br>
+      Daily capacity(X) = MIN(totalSlots÷slotsPerLead, netHours×maxPerHour)
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:var(--mut);">
+      <strong style="color:var(--txt);">Distribution order:</strong>
+      Phase 1 → m2 per-doctor round-robin &nbsp;|&nbsp;
+      Phase 2 → m3 per-doctor round-robin &nbsp;|&nbsp;
+      Phase 3 → m1 hour-first cross-doctor (H1 DocA→B→C→D→E, then H2 DocA→B→...)
+    </div>
+    </div>
+  `);
+
+  // ── PANEL: Day breakdown ──
+  const dayTabs = allDays.map((d,i) =>
+    `<button class="dtab ${i===activeDay?'active':''}" onclick="switchDay(${i})">Day ${d.day}</button>`
+  ).join('');
+
+  const dayBodies = allDays.map((d, di) => `
+    <div id="db-${di}" style="display:${di===activeDay?'block':'none'}">
+      <div class="mrow">
+        <div class="mc"><div class="ml">Added today</div><div class="mv">${d.added.m1+d.added.m2+d.added.m3}</div><div class="ms">m2:${d.added.m2} m3:${d.added.m3} m1:${d.added.m1}</div></div>
+        <div class="mc"><div class="ml">Queue start</div><div class="mv">${d.qBefore.m1+d.qBefore.m2+d.qBefore.m3}</div><div class="ms">incl overflow</div></div>
+        <div class="mc"><div class="ml">Scheduled</div><div class="mv" style="color:var(--m2)">${d.docs.reduce((s,x)=>s+x.allocated.m1+x.allocated.m2+x.allocated.m3,0)}</div></div>
+        <div class="mc"><div class="ml">Queue end</div><div class="mv" style="color:${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3>0?'var(--ov)':'var(--m2)'}">${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3}</div><div class="ms">m2:${d.qAfter.m2} m3:${d.qAfter.m3} m1:${d.qAfter.m1}</div></div>
+      </div>
+
+      <!-- Allocation table -->
+      <div class="tw" style="margin-bottom:14px;">
+        <table>
+          <thead><tr>
+            <th>Doctor</th><th>Start</th>
+            <th>Atomic slots</th>
+            <th>Hourly cap</th>
+            <th class="r">m2</th><th class="r">m3</th><th class="r">m1</th>
+            <th class="r">Total</th>
+            <th>Time util</th>
+            <th>Hour util</th>
+          </tr></thead>
+          <tbody>
+            ${d.docs.map(doc => {
+              const tot = doc.allocated.m1+doc.allocated.m2+doc.allocated.m3;
+              const tu=doc.timeUtil, hu=doc.hourUtil;
+              const s2p=Math.round(doc.slotsUsed.m2/doc.totalSlots*100);
+              const s3p=Math.round(doc.slotsUsed.m3/doc.totalSlots*100);
+              const s1p=Math.round(doc.slotsUsed.m1/doc.totalSlots*100);
+              const h2p=Math.round(doc.allocated.m2/doc.totalHourly*100);
+              const h3p=Math.round(doc.allocated.m3/doc.totalHourly*100);
+              const h1p=Math.round(doc.allocated.m1/doc.totalHourly*100);
+              return `<tr>
+                <td class="n">${doc.docName}</td>
+                <td>${doc.startTime}</td>
+                <td style="min-width:140px;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <div style="flex:1;height:7px;background:var(--s3);border-radius:3px;overflow:hidden;display:flex;">
+                      <div style="width:${s2p}%;background:var(--m2);"></div>
+                      <div style="width:${s3p}%;background:var(--m3);"></div>
+                      <div style="width:${s1p}%;background:var(--m1);"></div>
+                    </div>
+                    <span style="font-size:10px;color:var(--mut);white-space:nowrap;">${doc.usedSlots}/${doc.totalSlots}</span>
+                  </div>
+                </td>
+                <td style="min-width:140px;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <div style="flex:1;height:7px;background:var(--s3);border-radius:3px;overflow:hidden;display:flex;">
+                      <div style="width:${h2p}%;background:var(--m2);"></div>
+                      <div style="width:${h3p}%;background:var(--m3);"></div>
+                      <div style="width:${h1p}%;background:var(--m1);"></div>
+                    </div>
+                    <span style="font-size:10px;color:var(--mut);white-space:nowrap;">${doc.usedHourly}/${doc.totalHourly}</span>
+                  </div>
+                </td>
+                <td class="r"><span class="badge bm2">${doc.allocated.m2}</span></td>
+                <td class="r"><span class="badge bm3">${doc.allocated.m3}</span></td>
+                <td class="r"><span class="badge bm1">${doc.allocated.m1}</span></td>
+                <td class="r" style="font-weight:600">${tot}</td>
+                <td><span class="badge ${tu>=80?'bgood':tu>=60?'bwarn':'bbad'}">${tu}%</span></td>
+                <td><span class="badge ${hu>=80?'bgood':hu>=60?'bwarn':'bbad'}">${hu}%</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Hour grid -->
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Hour grid (actual recorded data)</div>
+      <div class="legend">
+        <div class="li"><div class="ld" style="background:var(--m2)"></div>m2 (${meta.m2d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--m3)"></div>m3 (${meta.m3d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--m1)"></div>m1 (${meta.m1d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--s3)"></div>empty</div>
+      </div>
+      ${d.docs.map(doc => `
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:600;margin-bottom:3px;">${doc.docName}
+            <span style="color:var(--mut);font-weight:400;font-size:11px;">
+              starts ${doc.startTime} · max ${doc.lph} leads/hr · ${slotsPerHour(meta.as)} slots/hr (${meta.as}min each)
+            </span>
+          </div>
+          <div class="hgrid">
+            ${doc.hourlyBreakdown.map((h, hi) => {
+              const tot = h.m2 + h.m3 + h.m1;
+              const minsUsed = h.m2*meta.m2d + h.m3*meta.m3d + h.m1*meta.m1d;
+              const sph2 = doc.sph;
+              // Build cells: one cell per LEAD, width = slots consumed / total slots in hour
+              const cells = [];
+              const sfl2=slotsForLead(meta.m2d,meta.as);
+              const sfl3=slotsForLead(meta.m3d,meta.as);
+              const sfl1=slotsForLead(meta.m1d,meta.as);
+              const slotsInHour = Math.min(sph2, doc.totalSlots - hi*sph2);
+              // one cell per lead, flex-basis proportional to slots consumed
+              for(let x=0;x<h.m2;x++) cells.push({t:'m2',w:sfl2,sih:slotsInHour});
+              for(let x=0;x<h.m3;x++) cells.push({t:'m3',w:sfl3,sih:slotsInHour});
+              for(let x=0;x<h.m1;x++) cells.push({t:'m1',w:sfl1,sih:slotsInHour});
+              // empty remainder
+              const usedSlots = h.m2*sfl2 + h.m3*sfl3 + h.m1*sfl1;
+              const emptySlots = slotsInHour - usedSlots;
+              if(emptySlots > 0) cells.push({t:null, w:emptySlots, sih:slotsInHour});
+              const cellsHTML = cells.map(c => {
+                const pct = (c.w / c.sih * 100).toFixed(2);
+                return `<div class="hcell ${c.t?'c'+c.t:'cempty'}" style="flex:0 0 ${pct}%;max-width:${pct}%">${c.t||''}</div>`;
+              }).join('');
+              return `<div class="hrow">
+                <div class="hlbl">${h.timeLabel}</div>
+                <div class="hcells">${cellsHTML}</div>
+                <div class="hstat">${tot}/${doc.lph} leads · ${minsUsed}/60 min</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`).join('')}
+
+      <!-- Gantt -->
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin:14px 0 8px;">Calendar view (Gantt)</div>
+      ${renderGantt(d.docs)}
+
+      <!-- Overflow -->
+      ${(d.qAfter.m1+d.qAfter.m2+d.qAfter.m3)>0?`
+        <div class="warn" style="margin-top:12px;">
+          Overflow to next day → m2: ${d.qAfter.m2} · m3: ${d.qAfter.m3} · m1: ${d.qAfter.m1}
+        </div>`:'<div class="ok" style="margin-top:12px;">✓ All leads scheduled — no overflow today</div>'}
+    </div>
+  `).join('');
+
+  html += panel('rd','📅','rgba(245,158,11,.15)','var(--m3)','Day-by-day breakdown', true, `
+    <div class="dtabs">${dayTabs}</div>
+    ${dayBodies}
+  `);
+
+  // ── PANEL: FIFO Overflow ──
+  html += panel('ro','⚠','rgba(239,68,68,.15)','var(--ov)','FIFO overflow tracker', false, `
+    <div class="tw" style="margin-top:10px;">
+      <table>
+        <thead><tr>
+          <th>Day</th><th class="r">Queue start</th>
+          <th class="r">+m2</th><th class="r">+m3</th><th class="r">+m1</th>
+          <th class="r">Scheduled</th><th class="r">Queue end</th>
+          <th class="r">m2 OV</th><th class="r">m3 OV</th><th class="r">m1 OV</th>
+        </tr></thead>
+        <tbody>
+          ${allDays.map(d => {
+            const qs=d.qBefore.m1+d.qBefore.m2+d.qBefore.m3;
+            const qe=d.qAfter.m1+d.qAfter.m2+d.qAfter.m3;
+            const sc=d.docs.reduce((s,x)=>s+x.allocated.m1+x.allocated.m2+x.allocated.m3,0);
+            return `<tr>
+              <td>Day ${d.day}</td>
+              <td class="r">${qs}</td>
+              <td class="r"><span class="badge bm2">${d.added.m2}</span></td>
+              <td class="r"><span class="badge bm3">${d.added.m3}</span></td>
+              <td class="r"><span class="badge bm1">${d.added.m1}</span></td>
+              <td class="r" style="color:var(--m2);font-weight:600">${sc}</td>
+              <td class="r">${qe}</td>
+              <td class="r">${d.qAfter.m2>0?`<span class="badge bov">${d.qAfter.m2}</span>`:'-'}</td>
+              <td class="r">${d.qAfter.m3>0?`<span class="badge bov">${d.qAfter.m3}</span>`:'-'}</td>
+              <td class="r">${d.qAfter.m1>0?`<span class="badge bov">${d.qAfter.m1}</span>`:'-'}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `);
+
+  el.innerHTML = html;
+}
+
+// ════════════════════════════════════════════
+// GANTT RENDER
+// ════════════════════════════════════════════
+function renderGantt(docs) {
+  if (!docs || !docs.length || !docs[0].calBlocks) return '';
+
+  // Find time range across all doctors
+  let minT = Infinity, maxT = -Infinity;
+  docs.forEach(doc => {
+    const sm = timeToMin(doc.startTime);
+    const netH = doc.totalSlots / doc.sph;
+    minT = Math.min(minT, sm);
+    maxT = Math.max(maxT, sm + netH*60);
+  });
+  const span = maxT - minT;
+  if (span <= 0) return '';
+
+  // Build hour axis ticks
+  const ticks = [];
+  const firstHour = Math.floor(minT/60)*60;
+  for (let t = firstHour; t <= maxT; t += 60) {
+    ticks.push({ label: minToTime(t), pct: ((t-minT)/span*100).toFixed(2) });
+  }
+
+  const axisHTML = ticks.map(t =>
+    `<div class="gantt-tick" style="position:absolute;left:${t.pct}%;transform:translateX(-50%)">${t.label}</div>`
+  ).join('');
+
+  const rowsHTML = docs.map(doc => {
+    const barsHTML = doc.calBlocks.map(b => {
+      const left  = ((b.startMin - minT) / span * 100).toFixed(3);
+      const width = ((b.endMin - b.startMin) / span * 100).toFixed(3);
+      if (parseFloat(width) < 0.01) return '';
+      const cls = `g${b.type}`;
+      const dur = b.endMin - b.startMin;
+      const label = parseFloat(width) > 3 ? b.id : '';
+      return `<div class="gblock ${cls}" style="left:${left}%;width:${width}%"
+        onmouseenter="showTip(event,'${b.id}','${b.type.toUpperCase()}','${minToTime(b.startMin)}','${minToTime(b.endMin)}',${dur})"
+        onmouseleave="hideTip()">${label}</div>`;
+    }).join('');
+
+    return `<div class="gantt-row">
+      <div class="gantt-label">${doc.docName}</div>
+      <div class="gantt-track">${barsHTML}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="gantt-container">
+      <div style="margin-left:88px;position:relative;height:16px;min-width:600px;">${axisHTML}</div>
+      ${rowsHTML}
+    </div>`;
+}
+
+// ════════════════════════════════════════════
+// TOOLTIP
+// ════════════════════════════════════════════
+function showTip(e, id, type, start, end, dur) {
+  const t = document.getElementById('tip');
+  t.innerHTML = `<div style="color:var(--txt);font-weight:600;margin-bottom:4px;">${id}</div>
+    Type: <span style="color:${type==='M2'?'var(--m2)':type==='M3'?'var(--m3)':'var(--m1)'}">${type}</span><br>
+    Start: ${start}<br>
+    End: ${end}<br>
+    Duration: ${dur} min`;
+  t.style.display = 'block';
+  t.style.left = (e.clientX+12)+'px';
+  t.style.top  = (e.clientY-10)+'px';
+}
+function hideTip() { document.getElementById('tip').style.display='none'; }
+document.addEventListener('mousemove', e => {
+  const t = document.getElementById('tip');
+  if (t.style.display==='block') { t.style.left=(e.clientX+12)+'px'; t.style.top=(e.clientY-10)+'px'; }
+});
+
+// ════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════
+function panel(id, icon, ibg, icol, title, open, body) {
+  return `<div class="panel ${open?'open':''}" id="${id}">
+    <div class="ph" onclick="tp('${id}')">
+      <div class="pt"><div class="pi" style="background:${ibg};color:${icol};">${icon}</div>${title}</div>
+      <div class="pc">▼</div>
+    </div>
+    <div class="pb"><div class="sp">${body}</div></div>
+  </div>`;
+}
+
+function funnelRow(type, inT, alloc, ov, col) {
+  const pct = inT>0 ? Math.round(alloc/inT*100) : 0;
+  return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+    <div style="width:30px;font-size:11px;color:${col};font-weight:600;">${type}</div>
+    <div style="flex:1;height:22px;background:var(--s3);border-radius:5px;overflow:hidden;position:relative;">
+      <div style="height:100%;width:${pct}%;background:${col};opacity:.7;border-radius:5px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-family:'DM Mono',monospace;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;">${alloc} allocated</div>
+    </div>
+    <div style="font-size:11px;font-family:'DM Mono',monospace;color:${col};width:36px;text-align:right;">${pct}%</div>
+    ${ov>0?`<span class="badge bov">${ov} OV</span>`:`<span class="badge bgood">0 OV</span>`}
+  </div>`;
+}
+
+function switchDay(i) {
+  activeDay = i;
+  const panel = document.getElementById('rd');
+  panel.querySelectorAll('.dtab').forEach((t,idx)=>t.classList.toggle('active',idx===i));
+  panel.querySelectorAll('[id^="db-"]').forEach(b => {
+    b.style.display = b.id === `db-${i}` ? 'block' : 'none';
+  });
+}
+
+// ════════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
